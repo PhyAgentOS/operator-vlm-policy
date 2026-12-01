@@ -1,10 +1,55 @@
-English | [简体中文](README_zh.md)
-
 # adapter-vlm-policy
+
+[English](README.md) | [简体中文](README_zh.md)
 
 An Agent-invoked general LLM/VLM inference service. Supply text, images and a response contract; receive text or validated JSON. Optional task contexts preserve explicitly selected history and immutable image evidence between recognition and later verification.
 
 The inference service runs independently of robot sensor dataflows. It does not execute model-generated robot actions. The example MuJoCo executor is a separate test component.
+
+## Node interfaces and wiring
+
+Serve text/image inference over HTTP. The optional Forge bridge exposes model capabilities and inference. The MuJoCo example runs a second bridge for the simulated tabletop.
+
+| Entry point | Inputs | Outputs | Typical upstream | Typical downstream |
+| --- | --- | --- | --- | --- |
+| `adapter-vlm-policy serve` | HTTP request | HTTP response | client | client |
+| `adapter-vlm-policy forge-bridge` | `tick`, `tool_in` | `tool_out` | gateway | gateway |
+
+Declared commands · [pyproject.toml](pyproject.toml) (`adapter-vlm-policy`)
+
+Port definitions · [api.py](src/adapter_vlm_policy/api.py) · [cli.py](src/adapter_vlm_policy/cli.py) · [forge_bridge.py](src/adapter_vlm_policy/forge_bridge.py)
+
+Example connections
+
+- [examples/mujoco_skill/profiles/mujoco/dataflow.yaml](examples/mujoco_skill/profiles/mujoco/dataflow.yaml) — `gateway/vlm_out` → `vlm_control/tool_in` · `vlm_control/tool_out` → `gateway/vlm_in` · `gateway/sim_out` → `simulator_control/tool_in` · `simulator_control/tool_out` → `gateway/sim_in`
+
+### Endpoints and Tool bindings
+
+The Forge bridge registers the descriptor for its selected profile. The example starts separate VLM and simulator bridges.
+
+| Endpoint | Operation | Semantics | What it does |
+| --- | --- | --- | --- |
+| `reasoning.vlm` | `capabilities` | Query | Report supported model capabilities. |
+| `reasoning.vlm` | `infer` | Action | Run text/image inference. |
+| `sim.tabletop` | `observe` | Query | Read the example simulator observation. |
+| `sim.tabletop` | `prepare` | Action | Prepare the example simulator task. |
+| `sim.tabletop` | `execute` | Action | Execute the example simulator action. |
+
+Descriptor and registration · [forge_bridge.py](src/adapter_vlm_policy/forge_bridge.py)
+
+| Tool ID in the example profile | Endpoint / operation | Binding source |
+| --- | --- | --- |
+| `vlm.capabilities` | `reasoning.vlm / capabilities` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `vlm.infer` | `reasoning.vlm / infer` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `sim.observe` | `sim.tabletop / observe` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `sim.prepare` | `sim.tabletop / prepare` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `sim.execute` | `sim.tabletop / execute` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+
+### Version lines
+
+| Branch | Runtime family | Source for this line |
+| --- | --- | --- |
+| `main` | Forge 1.x | [pyproject.toml](pyproject.toml) · [interface](src/adapter_vlm_policy/forge_bridge.py) |
 
 ## Node, Endpoint and Tool API
 

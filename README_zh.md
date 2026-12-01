@@ -1,10 +1,55 @@
-[English](README.md) | 简体中文
-
 # adapter-vlm-policy
+
+[English](README.md) | [简体中文](README_zh.md)
 
 由 Agent 按需调用的通用 LLM/VLM 推理服务。输入文本、图片和输出格式，返回文本或经过 Schema 校验的 JSON。可选 Task 上下文在识别与后续复核之间保存明确选取的历史和不可变图片证据。
 
 推理服务独立于机器人传感器数据流，不执行模型生成的机器人动作。示例中的 MuJoCo 执行器是独立测试组件。
+
+## 节点接口与接线
+
+通过 HTTP 提供图文推理。可选 Forge 桥负责模型能力查询与推理调用；MuJoCo 示例另起一个桥接节点控制桌面仿真。
+
+| 运行入口 | 输入 | 输出 | 常见上游类型 | 常见下游类型 |
+| --- | --- | --- | --- | --- |
+| `adapter-vlm-policy serve` | HTTP 请求 | HTTP 响应 | 客户端 | 客户端 |
+| `adapter-vlm-policy forge-bridge` | `tick`, `tool_in` | `tool_out` | Gateway | Gateway |
+
+命令定义 · [pyproject.toml](pyproject.toml) (`adapter-vlm-policy`)
+
+端口定义 · [api.py](src/adapter_vlm_policy/api.py) · [cli.py](src/adapter_vlm_policy/cli.py) · [forge_bridge.py](src/adapter_vlm_policy/forge_bridge.py)
+
+示例接线
+
+- [examples/mujoco_skill/profiles/mujoco/dataflow.yaml](examples/mujoco_skill/profiles/mujoco/dataflow.yaml) — `gateway/vlm_out` → `vlm_control/tool_in` · `vlm_control/tool_out` → `gateway/vlm_in` · `gateway/sim_out` → `simulator_control/tool_in` · `simulator_control/tool_out` → `gateway/sim_in`
+
+### Endpoint 注册与 Tool 映射
+
+Forge 桥按选定的 profile 注册描述符。示例分别启动 VLM 桥和仿真器桥。
+
+| Endpoint | Operation | 语义 | 功能 |
+| --- | --- | --- | --- |
+| `reasoning.vlm` | `capabilities` | Query | 查询模型能力。 |
+| `reasoning.vlm` | `infer` | Action | 执行图文推理。 |
+| `sim.tabletop` | `observe` | Query | 读取示例仿真器观测。 |
+| `sim.tabletop` | `prepare` | Action | 准备示例仿真任务。 |
+| `sim.tabletop` | `execute` | Action | 执行示例仿真动作。 |
+
+描述符与注册实现 · [forge_bridge.py](src/adapter_vlm_policy/forge_bridge.py)
+
+| 示例 profile 中的 Tool ID | Endpoint / operation | 映射来源 |
+| --- | --- | --- |
+| `vlm.capabilities` | `reasoning.vlm / capabilities` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `vlm.infer` | `reasoning.vlm / infer` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `sim.observe` | `sim.tabletop / observe` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `sim.prepare` | `sim.tabletop / prepare` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+| `sim.execute` | `sim.tabletop / execute` | [operator-vlm-policy / gateway.yaml](examples/mujoco_skill/profiles/mujoco/gateway.yaml) |
+
+### 版本适用范围
+
+| 分支 | 运行环境 | 对应版本源码 |
+| --- | --- | --- |
+| `main` | Forge 1.x | [pyproject.toml](pyproject.toml) · [接口实现](src/adapter_vlm_policy/forge_bridge.py) |
 
 ## Node、Endpoint 与 Tool API
 
